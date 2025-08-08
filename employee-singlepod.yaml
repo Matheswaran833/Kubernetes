@@ -1,0 +1,69 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mysql-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 500Mi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: employee-all-in-one
+  labels:
+    app: employee
+spec:
+  containers:
+    - name: mysql
+      image: mysql:8
+      env:
+        - name: MYSQL_ROOT_PASSWORD
+          value: root
+        - name: MYSQL_DATABASE
+          value: employeedb
+      ports:
+        - containerPort: 3306
+      volumeMounts:
+        - mountPath: /var/lib/mysql
+          name: mysql-storage
+    - name: backend
+      image: mathes1990/employee-backend
+      ports:
+        - containerPort: 8080
+      env:
+        - name: SPRING_DATASOURCE_URL
+          value: jdbc:mysql://localhost:3306/employeedb
+        - name: SPRING_DATASOURCE_USERNAME
+          value: root
+        - name: SPRING_DATASOURCE_PASSWORD
+          value: root
+    - name: frontend
+      image: mathes1990/employee-frontend
+      ports:
+        - containerPort: 80
+  volumes:
+    - name: mysql-storage
+      persistentVolumeClaim:
+        claimName: mysql-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: employee-service
+spec:
+  type: NodePort
+  selector:
+    app: employee
+  ports:
+  - name: frontend
+    port: 80
+    targetPort: 80
+    nodePort: 30007
+  - name: backend
+    port: 8080
+    targetPort: 8080
+    nodePort: 30008
+
